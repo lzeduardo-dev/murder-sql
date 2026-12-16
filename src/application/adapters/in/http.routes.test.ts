@@ -3,10 +3,14 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import express from "express";
+import type { ITokenGenerator } from "../../ports/token-generator.js";
 import type { AuthenticateUserUseCase } from "../../use-cases/authentication.js";
+import type { ExecuteInvestigationQuery } from "../../use-cases/execute-investigation-query.js";
 import type { RefreshSessionUseCase } from "../../use-cases/refresh-token.use-case.js";
 import type { RegisterUserUseCase } from "../../use-cases/register.js";
 import { AuthController } from "./http.auth.controller.js";
+import { AuthMiddleware } from "./http.auth.middleware.js";
+import { InvestigationController } from "./http.investigation.controller.js";
 import { RefreshTokenController } from "./http.refresh.controller.js";
 import { RegisterController } from "./http.register.controller.js";
 import { setupRoutes } from "./http.routes.js";
@@ -17,6 +21,13 @@ const tokens = { accessToken: "novo-access", refreshToken: "novo-refresh" };
 const login = { execute: async () => tokens } as unknown as AuthenticateUserUseCase;
 const refreshSession = { execute: async () => tokens } as unknown as RefreshSessionUseCase;
 const registerUser = { execute: async () => ({}) } as unknown as RegisterUserUseCase;
+const investigation = { execute: async () => ({ success: true }) } as unknown as ExecuteInvestigationQuery;
+const rejectAllTokens = {
+  compare: () => {
+    throw new Error("token inválido");
+  },
+} as unknown as ITokenGenerator;
+
 let server: Server;
 let baseUrl: string;
 
@@ -28,7 +39,9 @@ before(async () => {
     setupRoutes(
       new RegisterController(registerUser),
       new AuthController(login),
-      new RefreshTokenController(refreshSession)
+      new RefreshTokenController(refreshSession),
+      new AuthMiddleware(rejectAllTokens),
+      new InvestigationController(investigation)
     )
   );
 
@@ -73,4 +86,20 @@ describe("rotas /api", () => {
     assert.equal(res.status, 200);
   });
 
+  it("POST /investigate exige token", async () => {
+    const res = await post("/investigate", { caseId: "case_001", sql: "SELECT 1" });
+
+    assert.equal(res.status, 401);
+  });
+
+  // Fica por último: esgota o limite de 20 tentativas do app deste arquivo
+  it("limita as tentativas de login por IP", async () => {
+    let res = await post("/login", { email: "luiz@teste.com", password: "123456" });
+    for (let i = 0; i < 20 && res.status === 200; i++) {
+      res = await post("/login", { email: "luiz@teste.com", password: "123456" });
+    }
+
+    assert.equal(res.status, 429);
+    assert.match(await res.text(), /Muitas tentativas/);
+  });
 });
