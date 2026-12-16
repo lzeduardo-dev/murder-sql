@@ -1,19 +1,30 @@
-FROM node:22-alpine
-
-# Define o diretório de trabalho dentro do contêiner
+# Etapa 1: instala todas as dependências e compila o TypeScript
+FROM node:22-alpine AS build
 WORKDIR /usr/src/app
 
-# Copia os arquivos de dependências primeiro (aproveita cache do Docker)
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
-# Copia o restante do código
-COPY . .
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build
 
-# Expõe a porta que a API usa
+# Etapa 2: imagem final só com o JavaScript compilado e as dependências de produção
+FROM node:22-alpine
+ENV NODE_ENV=production
+WORKDIR /usr/src/app
+
+COPY package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+COPY --from=build /usr/src/app/dist ./dist
+
+# Não roda como root dentro do container
+USER node
+
 EXPOSE 3000
 
-# Comando para rodar a aplicação (ajuste conforme seu package.json)
-# Se usar ts-node ou tsx: CMD ["npm", "run", "dev"]
-# Se usar build: CMD ["npm", "start"]
-CMD ["npm", "run", "dev"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD wget -qO- "http://127.0.0.1:${PORT:-3000}/health" > /dev/null || exit 1
+
+CMD ["node", "dist/main.js"]
