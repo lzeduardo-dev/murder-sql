@@ -3,6 +3,10 @@ import type { ITokenGenerator } from "../ports/token-generator.js";
 import type { IPasswordHasher } from "../ports/password-hasher.js";
 import type { IRefreshTokenRepository } from "../ports/refresh-token.repository.js";
 import { refreshTokenExpiration } from "./refresh-token.use-case.js";
+import { DomainError } from "../core/domain-error.js";
+
+// Mesma mensagem nos dois casos para não revelar quais emails estão cadastrados
+const INVALID_CREDENTIALS = "Email ou senha inválidos.";
 
 export class AuthenticateUserUseCase {
   constructor(
@@ -15,7 +19,7 @@ export class AuthenticateUserUseCase {
   async execute(email: string, password: string): Promise<{ accessToken: string; refreshToken: string }> {
     const user = await this.userRepository.findByEmail(email);
     if (!user) {
-      throw new Error("Usuario nao encontrado");
+      throw new DomainError(INVALID_CREDENTIALS);
     }
 
     const isPasswordValid = await this.passwordHasher.compare(
@@ -23,7 +27,7 @@ export class AuthenticateUserUseCase {
       user.passwordHash
     );
     if (!isPasswordValid) {
-      throw new Error("Senha incorreta");
+      throw new DomainError(INVALID_CREDENTIALS);
     }
 
     const payload = { id: user.id };

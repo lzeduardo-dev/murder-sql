@@ -1,5 +1,6 @@
 import type { ITokenGenerator } from "../ports/token-generator.js";
 import type { IRefreshTokenRepository } from "../ports/refresh-token.repository.js";
+import { DomainError } from "../core/domain-error.js";
 
 const REFRESH_TOKEN_TTL_DAYS = 7;
 
@@ -22,14 +23,14 @@ export class RefreshSessionUseCase {
     const record = await this.refreshTokenRepository.consume(oldRefreshToken);
 
     if (!record) {
-      throw new Error(
+      throw new DomainError(
         "Refresh token inválido ou não encontrado. Faça login novamente."
       );
     }
 
     // Verifica se o token já expirou (o consume já removeu ele do banco)
     if (new Date() > record.expiresAt) {
-      throw new Error("Refresh token expirado. Faça login novamente.");
+      throw new DomainError("Refresh token expirado. Faça login novamente.");
     }
 
     // 4. Gera o novo par de tokens usando o ID do usuário que estava atrelado no banco

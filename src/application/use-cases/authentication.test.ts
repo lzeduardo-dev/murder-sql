@@ -66,7 +66,7 @@ describe("AuthenticateUserUseCase", () => {
   it("recusa usuário inexistente sem salvar refresh token", async () => {
     const { refreshTokens, tokens, login } = setup();
 
-    await assert.rejects(login.execute("ninguem@teste.com", "123456"), /Usuario nao encontrado/);
+    await assert.rejects(login.execute("ninguem@teste.com", "123456"), /Email ou senha inválidos/);
 
     assert.equal(refreshTokens.records.size, 0);
     assert.equal(tokens.payloads.length, 0);
@@ -75,7 +75,7 @@ describe("AuthenticateUserUseCase", () => {
   it("recusa senha incorreta sem salvar refresh token", async () => {
     const { refreshTokens, tokens, login } = setup();
 
-    await assert.rejects(login.execute("luiz@teste.com", "errada"), /Senha incorreta/);
+    await assert.rejects(login.execute("luiz@teste.com", "errada"), /Email ou senha inválidos/);
 
     assert.equal(refreshTokens.records.size, 0);
     assert.equal(tokens.payloads.length, 0);
