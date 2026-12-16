@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { Pool } from "pg";
 import type { RefreshTokenRecord } from "../../ports/refresh-token.repository.js";
 import { PostgresRefreshTokenRepository } from "./postgres-refresh-token.repository.js";
 
-// Teste de integração: precisa de um Postgres com o schema do db/init.sql, por exemplo
+// Teste de integração: precisa de um Postgres com o schema do db/01-schema.sql, por exemplo
 // TEST_DATABASE_URL=postgres://postgres:senha@localhost:5439/murdersql npm test
 // Só cria e apaga as linhas do usuário de teste abaixo.
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -91,5 +91,14 @@ describe("PostgresRefreshTokenRepository", { skip: databaseUrl ? false : "defina
     await pool.query("DELETE FROM users WHERE id = $1", [userId]);
 
     assert.equal(await repository.findByToken(saved.token), null);
+  });
+
+  it("guarda só o hash do refresh token", async () => {
+    const saved = record();
+    await repository.save(saved);
+
+    const { rows } = await pool.query("SELECT token_hash FROM refresh_tokens WHERE user_id = $1", [userId]);
+
+    assert.deepEqual(rows, [{ token_hash: createHash("sha256").update(saved.token).digest("hex") }]);
   });
 });
