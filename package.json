@@ -7,6 +7,9 @@
   "moduleResolution": "node",
   "target": "es2022",
   "scripts": {
+    "dev": "tsx --env-file-if-exists=.env src/main.ts",
+    "build": "tsc",
+    "start": "node --env-file-if-exists=.env dist/main.js",
     "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "keywords": [],
