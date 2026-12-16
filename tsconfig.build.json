@@ -1,0 +1,5 @@
+{
+  // Build de produção: compila só o código da aplicação, sem os testes
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/**/test-doubles.ts"]
+}

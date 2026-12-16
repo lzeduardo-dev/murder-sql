@@ -1,0 +1,50 @@
+services:
+  # Serviço 1: O Banco de Dados PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: murdersql_db
+    # Os valores de ${...} vêm do arquivo .env na raiz do projeto
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      # Usados pelo db/90-investigator.sh para criar o usuário somente leitura
+      DB_INVESTIGATOR_USER: ${DB_INVESTIGATOR_USER}
+      DB_INVESTIGATOR_PASSWORD: ${DB_INVESTIGATOR_PASSWORD}
+    # Só a própria máquina acessa o banco (para o npm run dev); em produção, não publique a porta
+    ports:
+      - "127.0.0.1:${DB_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Os scripts rodam em ordem alfabética, só na primeira inicialização do volume
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: murdersql_api
+    ports:
+      - "3000:3000"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - DB_INVESTIGATOR_USER=${DB_INVESTIGATOR_USER}
+      - DB_INVESTIGATOR_PASSWORD=${DB_INVESTIGATOR_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - CORS_ORIGIN=${CORS_ORIGIN:-}
+      - TRUST_PROXY=${TRUST_PROXY:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
