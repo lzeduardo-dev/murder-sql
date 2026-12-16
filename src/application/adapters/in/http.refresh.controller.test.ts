@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import type { Request, Response } from "express";
 import type { RefreshSessionUseCase } from "../../use-cases/refresh-token.use-case.js";
+import { DomainError } from "../../core/domain-error.js";
 import { RefreshTokenController } from "./http.refresh.controller.js";
 import { mockResponse } from "./test-doubles.js";
 
@@ -27,6 +28,8 @@ function setup(execute: (token: string) => Promise<Tokens>) {
 }
 
 const tokens: Tokens = { accessToken: "novo-access", refreshToken: "novo-refresh" };
+
+afterEach(() => mock.restoreAll());
 
 describe("RefreshTokenController", () => {
   it("responde 200 com o novo par de tokens", async () => {
@@ -60,12 +63,24 @@ describe("RefreshTokenController", () => {
 
   it("responde 401 com a mensagem do caso de uso quando o token é recusado", async () => {
     const { post } = setup(async () => {
-      throw new Error("Refresh token expirado. Faça login novamente.");
+      throw new DomainError("Refresh token expirado. Faça login novamente.");
     });
 
     const res = await post({ refreshToken: "refresh-expirado" });
 
     assert.equal(res.statusCode, 401);
     assert.deepEqual(res.body, { error: "Refresh token expirado. Faça login novamente." });
+  });
+
+  it("responde 500 sem detalhes quando a renovação falha por outro motivo", async () => {
+    mock.method(console, "error", () => {});
+    const { post } = setup(async () => {
+      throw new Error("connect ECONNREFUSED 10.0.0.5:5432");
+    });
+
+    const res = await post({ refreshToken: "refresh-antigo" });
+
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(res.body, { error: "Erro interno." });
   });
 });

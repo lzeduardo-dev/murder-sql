@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import type { Request, Response } from "express";
 import type { AuthenticateUserUseCase } from "../../use-cases/authentication.js";
+import { DomainError } from "../../core/domain-error.js";
 import { AuthController } from "./http.auth.controller.js";
 import { mockResponse } from "./test-doubles.js";
 
@@ -29,6 +30,8 @@ function setup(execute: (email: string, password: string) => Promise<Tokens>) {
 }
 
 const tokens: Tokens = { accessToken: "novo-access", refreshToken: "novo-refresh" };
+
+afterEach(() => mock.restoreAll());
 
 describe("AuthController", () => {
   it("responde 200 com access e refresh token", async () => {
@@ -61,12 +64,24 @@ describe("AuthController", () => {
 
   it("responde 401 com a mensagem do caso de uso quando as credenciais são recusadas", async () => {
     const { post } = setup(async () => {
-      throw new Error("Senha incorreta");
+      throw new DomainError("Email ou senha inválidos.");
     });
 
     const res = await post({ email: "luiz@teste.com", password: "errada" });
 
     assert.equal(res.statusCode, 401);
-    assert.deepEqual(res.body, { error: "Senha incorreta" });
+    assert.deepEqual(res.body, { error: "Email ou senha inválidos." });
+  });
+
+  it("responde 500 sem detalhes quando o login falha por outro motivo", async () => {
+    mock.method(console, "error", () => {});
+    const { post } = setup(async () => {
+      throw new Error("connect ECONNREFUSED 10.0.0.5:5432");
+    });
+
+    const res = await post({ email: "luiz@teste.com", password: "123456" });
+
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(res.body, { error: "Erro interno." });
   });
 });
